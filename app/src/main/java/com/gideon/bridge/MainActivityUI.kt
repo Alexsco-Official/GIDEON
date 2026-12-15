@@ -33,6 +33,69 @@ internal var isVoiceMode = true
 internal var statusDotAnimator: ValueAnimator? = null
 internal var orbTypingModeActive = false
 
+private const val VOICE_ORB_MIN_SIZE_DP = 160
+
+private fun MainActivity.installVoiceOrbSizeListener() {
+    val root = binding.mainContent
+    val listenerTagKey = R.id.mainContent
+    if (root.getTag(listenerTagKey) is View.OnLayoutChangeListener) return
+
+    val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        if (isVoiceMode) applyResponsiveVoiceOrbSize()
+    }
+    root.setTag(listenerTagKey, listener)
+    root.addOnLayoutChangeListener(listener)
+}
+
+private fun MainActivity.calculateResponsiveVoiceOrbSize(): Int? {
+    val root = binding.mainContent
+    val status = binding.statusDot
+    val controls = binding.voiceControls
+    if (root.height <= 0 || status.height <= 0 || controls.height <= 0) return null
+
+    val density = resources.displayMetrics.density
+    val availablePx = controls.top - status.bottom
+    if (availablePx <= 0) return 1
+
+    fun occupiedHeight(view: View): Int {
+        val margins = view.layoutParams as? android.view.ViewGroup.MarginLayoutParams
+        return view.height + (margins?.topMargin ?: 0) + (margins?.bottomMargin ?: 0)
+    }
+
+    val responseMinimumPx = (72 * density + 0.5f).toInt()
+    val responseHeightWithMargins = maxOf(
+        occupiedHeight(binding.responseCard),
+        responseMinimumPx +
+            ((binding.responseCard.layoutParams as? android.view.ViewGroup.MarginLayoutParams)
+                ?.let { it.topMargin + it.bottomMargin } ?: 0)
+    )
+    val reservedPx = occupiedHeight(binding.orbSubtitle) +
+        occupiedHeight(binding.orbStatusHint) +
+        occupiedHeight(binding.orbTitleText) +
+        responseHeightWithMargins
+
+    val availableOrbPx = availablePx - reservedPx
+    val preferredMinimumPx = (VOICE_ORB_MIN_SIZE_DP * density + 0.5f).toInt()
+    val desiredSizePx = when {
+        availableOrbPx >= 280.dp -> 280.dp
+        availableOrbPx >= preferredMinimumPx -> availableOrbPx
+        else -> availableOrbPx.coerceAtLeast(1)
+    }
+
+    return desiredSizePx
+}
+
+private fun MainActivity.applyResponsiveVoiceOrbSize() {
+    val size = calculateResponsiveVoiceOrbSize() ?: return
+    val root = binding.mainContent
+    if (binding.orbContainer.layoutParams.width == size &&
+        binding.orbContainer.layoutParams.height == size) return
+    val orbShape = ConstraintSet().apply { clone(root) }
+    orbShape.constrainWidth(R.id.orbContainer, size)
+    orbShape.constrainHeight(R.id.orbContainer, size)
+    orbShape.applyTo(binding.mainContent)
+}
+
 
 // ─── ORB SETUP ────────────────────────────────────────────────────
 internal fun MainActivity.setupOrb() {
@@ -449,15 +512,20 @@ internal fun MainActivity.updateViewMode(voiceMode: Boolean, animate: Boolean) {
     // a small living status badge next to the top bar (chat mode),
     // and it keeps reflecting whatever cognitive state Gideon is
     // actually in the entire time — including while chat is open.
+    installVoiceOrbSizeListener()
+
     try {
-        TransitionManager.beginDelayedTransition(binding.mainContent, ChangeBounds().apply {
-            duration = 320
-            interpolator = DecelerateInterpolator()
-        })
+        if (animate && modeChanged) {
+            TransitionManager.beginDelayedTransition(binding.mainContent, ChangeBounds().apply {
+                duration = 320
+                interpolator = DecelerateInterpolator()
+            })
+        }
         val orbShape = ConstraintSet().apply { clone(binding.mainContent) }
         if (voiceMode) {
-            orbShape.constrainWidth(R.id.orbContainer, 280.dp)
-            orbShape.constrainHeight(R.id.orbContainer, 280.dp)
+            val responsiveSize = calculateResponsiveVoiceOrbSize() ?: 280.dp
+            orbShape.constrainWidth(R.id.orbContainer, responsiveSize)
+            orbShape.constrainHeight(R.id.orbContainer, responsiveSize)
             orbShape.clear(R.id.orbContainer, ConstraintSet.END)
             orbShape.connect(R.id.orbContainer, ConstraintSet.TOP, R.id.statusDot, ConstraintSet.BOTTOM)
             orbShape.connect(R.id.orbContainer, ConstraintSet.BOTTOM, R.id.orbSubtitle, ConstraintSet.TOP)
@@ -490,6 +558,7 @@ internal fun MainActivity.updateViewMode(voiceMode: Boolean, animate: Boolean) {
         binding.orbBadgeHint.alpha = 0f
         binding.orbBadgeHint.visibility = View.GONE
         setupVoiceModeContent()
+        binding.mainContent.post { if (isVoiceMode) applyResponsiveVoiceOrbSize() }
     } else {
         binding.responseCard.visibility = View.INVISIBLE
         binding.voiceControls.visibility = View.GONE

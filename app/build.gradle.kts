@@ -25,6 +25,20 @@ if (keystorePropsFile.exists()) {
     keystoreProps.load(keystorePropsFile.inputStream())
 }
 
+val releaseStoreFilePath = keystoreProps.getProperty("storeFile")?.trim()?.takeIf { it.isNotEmpty() }
+val releaseStorePassword = keystoreProps.getProperty("storePassword")?.trim()?.takeIf { it.isNotEmpty() }
+val releaseKeyAlias = keystoreProps.getProperty("keyAlias")?.trim()?.takeIf { it.isNotEmpty() }
+val releaseKeyPassword = keystoreProps.getProperty("keyPassword")?.trim()?.takeIf { it.isNotEmpty() }
+val releaseKeystoreFile = releaseStoreFilePath?.let { file(it) }
+val releaseSigningPropertiesComplete = listOf(
+    releaseStoreFilePath,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { it != null }
+val releaseSigningConfigurationAvailable =
+    releaseSigningPropertiesComplete && releaseKeystoreFile?.isFile == true
+
 android {
     namespace = "com.gideon.bridge"
     compileSdk = 34
@@ -43,22 +57,22 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file(keystoreProps.getProperty("storeFile") ?: "gideon-release.keystore")
-            storePassword = keystoreProps.getProperty("storePassword")
-                ?: throw GradleException(
-                    "keystore.properties missing or storePassword not set — see " +
-                    "keystore.properties.template for the format. Never commit " +
-                    "keystore.properties itself."
-                )
-            keyAlias = keystoreProps.getProperty("keyAlias") ?: "gideon"
-            keyPassword = keystoreProps.getProperty("keyPassword")
-                ?: throw GradleException("keystore.properties missing keyPassword")
+            if (releaseSigningConfigurationAvailable) {
+                storeFile = releaseKeystoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (releaseSigningConfigurationAvailable) {
+                signingConfigs.getByName("release")
+            } else {
+                null
+            }
             isMinifyEnabled = false
             isShrinkResources = false
             isDebuggable = false
@@ -104,6 +118,33 @@ android {
         // build.gradle.kts, or the build will fail with a compiler
         // mismatch error.
         kotlinCompilerExtensionVersion = "1.4.7"
+    }
+}
+
+// Validate credentials only on the release task path. This lets debug tasks
+// configure with Android's default debug signing when no private keystore exists.
+tasks.configureEach {
+    if (name == "preReleaseBuild") {
+        doFirst {
+            val missingProperties = buildList {
+                if (releaseStoreFilePath == null) add("storeFile")
+                if (releaseStorePassword == null) add("storePassword")
+                if (releaseKeyAlias == null) add("keyAlias")
+                if (releaseKeyPassword == null) add("keyPassword")
+            }
+            if (missingProperties.isNotEmpty()) {
+                throw GradleException(
+                    "Release signing requires nonblank ${missingProperties.joinToString()} " +
+                        "in keystore.properties. See keystore.properties.template; do not commit secrets."
+                )
+            }
+            if (releaseKeystoreFile?.isFile != true) {
+                throw GradleException(
+                    "Release signing keystore does not exist: ${releaseStoreFilePath}. " +
+                        "Check storeFile in keystore.properties."
+                )
+            }
+        }
     }
 }
 

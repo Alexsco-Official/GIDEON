@@ -1,0 +1,503 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/mainContent"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:background="#060D18"
+    tools:context=".MainActivity">
+
+    <!-- Draw first so all controls and dynamically added content stay above the atmosphere. -->
+    <com.gideon.bridge.GideonLivingBackground
+        android:id="@+id/livingBackground"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:importantForAccessibility="no"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <View
+        android:id="@+id/timeTintOverlay"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Top-left status cluster. Keep these as direct children: statusDot is a
+         ConstraintSet anchor for the hero orb. -->
+    <View
+        android:id="@+id/statusDot"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:layout_marginStart="16dp"
+        android:background="#2563EB"
+        android:contentDescription="Connection status"
+        android:importantForAccessibility="yes"
+        app:layout_constraintBottom_toBottomOf="@id/roomTitle"
+        app:layout_constraintEnd_toStartOf="@id/roomTitle"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="@id/roomTitle" />
+
+    <TextView
+        android:id="@+id/roomTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:ellipsize="end"
+        android:fontFamily="sans"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:maxWidth="72dp"
+        android:text="GIDEON"
+        android:textColor="#2563EB"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:letterSpacing="0.04"
+        app:layout_constraintBottom_toBottomOf="@id/headerActions"
+        app:layout_constraintEnd_toStartOf="@id/statusText"
+        app:layout_constraintStart_toEndOf="@id/statusDot"
+        app:layout_constraintTop_toTopOf="@id/headerActions" />
+
+    <TextView
+        android:id="@+id/statusText"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_marginEnd="8dp"
+        android:ellipsize="end"
+        android:fontFamily="sans"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:text="Online"
+        android:textColor="#94A3B8"
+        android:textSize="13sp"
+        app:layout_constraintBottom_toBottomOf="@id/roomTitle"
+        app:layout_constraintEnd_toStartOf="@id/headerActions"
+        app:layout_constraintStart_toEndOf="@id/roomTitle"
+        app:layout_constraintTop_toTopOf="@id/roomTitle" />
+
+    <!-- Uniform 48dp targets; the original icon artwork is not present in the
+         repository, so this layout deliberately does not substitute icons. -->
+    <LinearLayout
+        android:id="@+id/headerActions"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginEnd="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ImageButton
+            android:id="@+id/themeToggleButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Toggle theme"
+            android:padding="12dp"
+            android:scaleType="centerInside" />
+
+        <ImageButton
+            android:id="@+id/settingsButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Settings"
+            android:padding="12dp"
+            android:scaleType="centerInside" />
+
+        <ImageButton
+            android:id="@+id/deleteChatButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Clear current chat"
+            android:padding="12dp"
+            android:scaleType="centerInside" />
+
+        <ImageButton
+            android:id="@+id/moreButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="More options"
+            android:padding="12dp"
+            android:scaleType="centerInside" />
+    </LinearLayout>
+
+    <!-- Chat content is declared before the orb so the small chat-mode orb
+         remains visible above the conversation when their bounds meet. -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/chatViewContainer"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/chatInputBar"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/headerActions">
+
+        <ScrollView
+            android:id="@+id/chatScroll"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:clipToPadding="false"
+            android:fillViewport="true"
+            android:overScrollMode="ifContentScrolls"
+            android:paddingStart="16dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="16dp"
+            android:scrollbars="vertical"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <LinearLayout
+                android:id="@+id/chatContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:orientation="vertical" />
+        </ScrollView>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- Voice-mode response surface. Its gradient, border, radius and elevation
+         are applied by MainActivityUI.setupOrb(). -->
+    <FrameLayout
+        android:id="@+id/responseCard"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="12dp"
+        android:clipToPadding="false"
+        android:visibility="invisible"
+        app:layout_constraintHeight_default="spread"
+        app:layout_constraintHeight_min="72dp"
+        app:layout_constraintHeight_max="160dp"
+        app:layout_constraintBottom_toTopOf="@id/voiceControls"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/orbTitleText">
+
+        <!-- Retained as a binding field. Current response rendering inserts
+             children into responseContainer instead. -->
+        <TextView
+            android:id="@+id/responseText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:fillViewport="false"
+            android:paddingStart="18dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="14dp"
+            android:scrollbars="vertical">
+
+            <LinearLayout
+                android:id="@+id/responseContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+    </FrameLayout>
+
+    <!-- The hero orb is shared by voice and chat modes. GideonCoreView draws
+         the core and its capability labels; do not add separate label views. -->
+    <FrameLayout
+        android:id="@+id/orbContainer"
+        android:layout_width="280dp"
+        android:layout_height="280dp"
+        android:clickable="true"
+        android:contentDescription="Gideon assistant orb. Tap to switch between voice and chat."
+        android:focusable="true"
+        android:importantForAccessibility="yes"
+        android:elevation="4dp"
+        app:layout_constraintBottom_toTopOf="@id/orbSubtitle"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/statusDot">
+
+        <com.gideon.bridge.GideonCoreView
+            android:id="@+id/gideonCore"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no" />
+
+        <!-- The Gideon logo asset is missing. Keep the overlay field so the
+             existing mode logic and binding contract remain intact. -->
+        <ImageView
+            android:id="@+id/orbIcon"
+            android:layout_width="76dp"
+            android:layout_height="76dp"
+            android:layout_gravity="center"
+            android:contentDescription="Gideon logo"
+            android:scaleType="fitCenter" />
+    </FrameLayout>
+
+    <!-- This TextView is a direct ConstraintSet anchor. Its compact label is
+         shown in voice mode and hidden in chat mode by the existing Kotlin. -->
+    <TextView
+        android:id="@+id/orbSubtitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans"
+        android:includeFontPadding="false"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="4dp"
+        android:text="GIDEON"
+        android:textColor="#64A8FF"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:letterSpacing="0.24"
+        app:layout_constraintBottom_toTopOf="@id/orbStatusHint"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/orbContainer" />
+
+    <!-- Bottom composer in chat mode. chatBackToVoice and chatMicButton are
+         distinct controls with their existing, separate callbacks. -->
+    <LinearLayout
+        android:id="@+id/chatInputBar"
+        android:layout_width="0dp"
+        android:layout_height="68dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="12dp"
+        android:background="#CC0C1A2E"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <ImageButton
+            android:id="@+id/chatBackToVoice"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Switch to voice mode"
+            android:padding="12dp"
+            android:scaleType="centerInside" />
+
+        <EditText
+            android:id="@+id/chatInputText"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:fontFamily="sans"
+            android:gravity="center_vertical"
+            android:hint="Continue asking..."
+            android:imeOptions="actionSend"
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLines="3"
+            android:minHeight="48dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#94A3B8"
+            android:textSize="15sp" />
+
+        <ImageButton
+            android:id="@+id/chatMicButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Start voice input"
+            android:padding="12dp"
+            android:scaleType="centerInside" />
+
+        <ImageButton
+            android:id="@+id/chatBtnSend"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Send message"
+            android:padding="12dp"
+            android:scaleType="centerInside" />
+    </LinearLayout>
+
+    <!-- Voice-mode controls: history is intentionally inside this parent, so
+         it follows the existing voiceControls VISIBLE/GONE mode switching. -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/voiceControls"
+        android:layout_width="0dp"
+        android:layout_height="104dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="8dp"
+        android:visibility="visible"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <View
+            android:id="@+id/micGlow"
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:importantForAccessibility="no"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageButton
+            android:id="@+id/keyboardToggle"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Switch to chat and type"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageButton
+            android:id="@+id/micButton"
+            android:layout_width="80dp"
+            android:layout_height="80dp"
+            android:background="#FF2563EB"
+            android:contentDescription="Tap to speak"
+            android:elevation="4dp"
+            android:padding="20dp"
+            android:scaleType="centerInside"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageButton
+            android:id="@+id/chatHistoryButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Conversation history"
+            android:padding="12dp"
+            android:scaleType="centerInside"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- Legacy voice text composer remains bound and callback-compatible.
+         Current mode logic hides it in both modes. -->
+    <LinearLayout
+        android:id="@+id/inputBar"
+        android:layout_width="0dp"
+        android:layout_height="56dp"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="8dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/voiceControls"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <EditText
+            android:id="@+id/inputText"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:gravity="center_vertical"
+            android:hint="Continue asking..."
+            android:imeOptions="actionSend"
+            android:inputType="textCapSentences"
+            android:maxLines="1"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#94A3B8"
+            android:textSize="15sp" />
+
+        <ImageButton
+            android:id="@+id/btnSend"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Send message"
+            android:padding="12dp"
+            android:scaleType="centerInside" />
+    </LinearLayout>
+
+    <!-- Voice-mode title/hint are bound views. Keep them separate from the
+         capability labels, which are rendered within GideonCoreView itself. -->
+    <TextView
+        android:id="@+id/orbTitleText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="0dp"
+        android:fontFamily="sans"
+        android:includeFontPadding="false"
+        android:text="Tap the mic to speak"
+        android:textColor="#94A3B8"
+        android:textSize="14sp"
+        app:layout_constraintTop_toBottomOf="@id/orbStatusHint"
+        app:layout_constraintBottom_toTopOf="@id/responseCard"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <TextView
+        android:id="@+id/orbStatusHint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:fontFamily="sans"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:maxLines="2"
+        android:textColor="#8494A8"
+        android:textSize="12sp"
+        app:layout_constraintTop_toBottomOf="@id/orbSubtitle"
+        app:layout_constraintBottom_toTopOf="@id/orbTitleText"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <TextView
+        android:id="@+id/orbBadgeHint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="#E6101B2E"
+        android:paddingStart="12dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="8dp"
+        android:text="Tap to talk"
+        android:textColor="#FFFFFF"
+        android:textSize="12sp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="@id/orbContainer"
+        app:layout_constraintTop_toTopOf="@id/orbContainer" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
