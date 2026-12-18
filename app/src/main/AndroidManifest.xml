@@ -180,24 +180,6 @@
             android:theme="@style/Theme.AppCompat.NoActionBar"
             android:exported="false"/>
 
-        <!-- ── TEMPORARY: SceneView 3D pipeline test ──────────
-             Own separate launcher icon, completely isolated from the
-             real app. Delete this entire <activity> block (and
-             SceneTestActivity.kt) once the 3D pipeline is confirmed
-             working on-device. -->
-        <activity
-            android:name=".SceneTestActivity"
-            android:label="Scene Test"
-            android:theme="@style/Theme.AppCompat.NoActionBar"
-            android:exported="true"
-            android:taskAffinity=""
-            android:screenOrientation="portrait">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-        </activity>
-
         <activity
             android:name=".AboutActivity"
             android:theme="@style/Theme.AppCompat.NoActionBar"

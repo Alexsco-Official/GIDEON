@@ -581,7 +581,6 @@ The following guide groups the 98 Kotlin files tracked in `app/src/main/java/com
 | `HomeLauncherActivity.kt` | Installable Home screen activity and installed-app launcher |
 | `LauncherSettingsActivity.kt` | Launcher layout, group, and hidden-app settings |
 | `LauncherPrefs.kt` | Persists launcher visibility, grouping, and layout preferences |
-| `SceneTestActivity.kt` | Separate SceneView/Filament test activity; not part of the normal assistant flow |
 
 ### Assistant orchestration and application state
 
@@ -673,7 +672,6 @@ The following guide groups the 98 Kotlin files tracked in `app/src/main/java/com
 | `GideonCoreView.kt` | Main animated assistant core and visual state display |
 | `GideonLivingBackground.kt` | Procedural animated background |
 | `GideonSplashView.kt` | Animated splash visual |
-| `GideonStarfield3D.kt` | SceneView/Filament 3D starfield experiment; its dependencies are absent from the current Gradle file |
 | `EnergyCore.kt` | Core glow and iris drawing |
 | `EyelidPanel.kt` | Core eyelid/panel drawing |
 | `HolographicRing.kt` | Ring animation |
@@ -895,14 +893,6 @@ GideonClient.fetchKnowledgeGraph { response -> ... }
 ```
 
 The reviewed `GideonClient.kt` does not define `fetchKnowledgeGraph`. The knowledge graph screen therefore has an unresolved source dependency in this snapshot.
-
-### 5. SceneView and Filament dependency mismatch
-
-`GideonStarfield3D.kt` and `SceneTestActivity.kt` import SceneView and Filament classes.
-
-The current `app/build.gradle.kts` does not declare the required SceneView/Filament dependencies. Its comments state that the 3D libraries were removed after build and memory problems.
-
-The code and build configuration are inconsistent. Either restore compatible dependencies and validate the 3D code, or remove/disable the unused experiment and its manifest entry.
 
 ### 6. Accessibility implementation is incomplete
 
