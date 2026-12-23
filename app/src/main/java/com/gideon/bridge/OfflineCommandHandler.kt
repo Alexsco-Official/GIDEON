@@ -366,6 +366,18 @@ class OfflineCommandHandler(private val context: Context) {
 
     // ─── FLASHLIGHT ───────────────────────────────────────────────
     private fun toggleFlashlight(on: Boolean): CommandResult {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.CAMERA
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            PermissionActivity.requestForFeature(
+                context,
+                "the flashlight command",
+                arrayOf(android.Manifest.permission.CAMERA)
+            )
+            return CommandResult(false, "Camera access is needed for the flashlight. Grant access and try again.")
+        }
         return try {
             val cameraManager = context.getSystemService(
                 Context.CAMERA_SERVICE

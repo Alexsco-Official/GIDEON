@@ -30,14 +30,14 @@ class CommandsActivity : AppCompatActivity() {
             Command("Open WhatsApp", "Opens any installed app by name"),
             Command("Launch YouTube", "Alternative to open"),
             Command("Start Instagram", "Alternative to open"),
-            Command("Go back", "Navigates back"),
-            Command("Go home", "Goes to home screen"),
-            Command("Recent apps", "Shows recent apps"),
-            Command("Open notifications", "Pulls down notification panel"),
+            Command("Go back", "Unavailable: no active accessibility/global-action integration"),
+            Command("Go home", "Unavailable: no active accessibility/global-action integration"),
+            Command("Recent apps", "Unavailable: no active accessibility/global-action integration"),
+            Command("Open notifications", "Unavailable: no active accessibility/global-action integration"),
             Command("Open settings", "Opens phone settings"),
             Command("Open WiFi settings", "Opens WiFi settings directly"),
             Command("Open Bluetooth settings", "Opens Bluetooth settings directly"),
-            Command("Open accessibility settings", "Opens accessibility settings")
+            Command("Open accessibility settings", "Opens general Android Settings; dedicated accessibility settings navigation is not implemented")
         )),
         Category("Communication", "📞", listOf(
             Command("Call mom", "Calls a contact by name"),
@@ -48,10 +48,10 @@ class CommandsActivity : AppCompatActivity() {
             Command("What did I copy", "Alternative for read clipboard")
         )),
         Category("Screen and Vision", "👁️", listOf(
-            Command("What's on my screen", "Summarizes your current screen using AI"),
-            Command("Read my screen", "Reads and summarizes screen content"),
-            Command("What do you see", "Alternative for screen reading"),
-            Command("Take a screenshot", "Takes and saves a screenshot")
+            Command("What's on my screen", "Unavailable: screen reading is not implemented in this app configuration"),
+            Command("Read my screen", "Unavailable: screen reading is not implemented in this app configuration"),
+            Command("What do you see", "Unavailable: screen reading is not implemented in this app configuration"),
+            Command("Take a screenshot", "Unavailable: screen capture is not implemented in this app configuration")
         )),
         Category("Device Control", "🔧", listOf(
             Command("Lock my phone", "Locks the screen immediately"),
@@ -106,29 +106,29 @@ class CommandsActivity : AppCompatActivity() {
             Command("My tasks", "Alternative for show tasks"),
             Command("Complete task", "Marks the top task as done"),
             Command("Complete task finish project", "Marks a specific task as done"),
-            Command("Strict mode on", "Enables gentle strict mode"),
-            Command("Strict mode focus", "Enables focus level strict mode"),
-            Command("Strict mode discipline", "Enables aggressive strict mode"),
-            Command("Strict mode off", "Disables strict mode"),
+            Command("Strict mode on", "Unavailable: Strict Mode is not implemented"),
+            Command("Strict mode focus", "Unavailable: Strict Mode is not implemented"),
+            Command("Strict mode discipline", "Unavailable: Strict Mode is not implemented"),
+            Command("Strict mode off", "Unavailable: Strict Mode is not implemented"),
             Command("My productivity score", "Shows today's productivity score"),
-            Command("Screen time", "Shows today's screen time per app"),
-            Command("Daily report", "Full productivity and task report")
+            Command("Screen time", "Unavailable: app usage statistics are not collected"),
+            Command("Daily report", "Productivity and task report; screen-time data is unavailable")
         )),
         Category("Multi-Step Agent Tasks", "🤖", listOf(
             Command("Morning routine", "Checks time, battery, tasks and internet"),
-            Command("Study mode", "Activates focus, silences, shows tasks"),
+            Command("Study mode", "Strict Mode focus is unavailable; other actions depend on agent support"),
             Command("Sleep mode", "Lowers volume, brightness, enables DND"),
-            Command("Work mode", "Shows tasks, enables focus, sets brightness"),
+            Command("Work mode", "Strict Mode focus is unavailable; other actions depend on agent support"),
             Command("Going out", "Checks battery, WiFi and pending tasks"),
-            Command("Focus session", "Silences phone, sets discipline mode, timer"),
+            Command("Focus session", "Unavailable: Strict Mode enforcement and session timers are not implemented"),
             Command("Start a 25 minute focus session",
-                "Focus session with custom duration"),
+                "Unavailable: Strict Mode enforcement and session timers are not implemented"),
             Command("Commute mode", "Raises volume, checks battery"),
             Command("Presentation mode", "Silent, max brightness, DND on"),
-            Command("Gaming mode", "Max volume, max brightness, strict mode off"),
+            Command("Gaming mode", "Strict Mode control is unavailable; other actions depend on agent support"),
             Command("Reading mode", "Low brightness, silent, DND on"),
             Command("Emergency", "Max volume, max brightness, DND off"),
-            Command("Daily report", "Tasks, productivity score, screen time"),
+            Command("Daily report", "Tasks and productivity score; screen-time data is unavailable"),
             Command("Optimize my phone", "Checks storage, battery, connection"),
             Command("Prepare my class materials",
                 "Opens files, creates checklist")

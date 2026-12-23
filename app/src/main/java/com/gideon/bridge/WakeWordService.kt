@@ -1014,27 +1014,6 @@ class WakeWordService : Service() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        try {
-            val restartIntent = Intent(applicationContext, WakeWordService::class.java)
-            val pending = PendingIntent.getService(
-                applicationContext, 1, restartIntent,
-                PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
-            )
-            val alarm = getSystemService(ALARM_SERVICE) as android.app.AlarmManager
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarm.setExactAndAllowWhileIdle(
-                    android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    android.os.SystemClock.elapsedRealtime() + 1000,
-                    pending
-                )
-            } else {
-                alarm.set(
-                    android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP,
-                    android.os.SystemClock.elapsedRealtime() + 1000,
-                    pending
-                )
-            }
-        } catch (e: Exception) { e.printStackTrace() }
         super.onTaskRemoved(rootIntent)
     }
 

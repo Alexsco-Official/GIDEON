@@ -1,537 +1,262 @@
 package com.gideon.bridge
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.os.Build
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
-import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
+/** Requests only the permission needed by the feature that opened this screen. */
 class PermissionActivity : AppCompatActivity() {
 
-    private data class PermItem(val title: String, val desc: String)
-
     companion object {
-        val REQUIRED_PERMISSIONS: Array<String>
-            get() {
-                val list = mutableListOf(
-                    Manifest.permission.RECORD_AUDIO,
-                    Manifest.permission.CAMERA,
-                    Manifest.permission.CALL_PHONE,
-                    Manifest.permission.READ_CONTACTS,
-                    Manifest.permission.VIBRATE,
-                    Manifest.permission.SEND_SMS,
-                    Manifest.permission.READ_CALENDAR,
-                    Manifest.permission.WRITE_CALENDAR,
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.WRITE_CONTACTS
-                )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    list.add(Manifest.permission.READ_MEDIA_IMAGES)
-                    list.add(Manifest.permission.READ_MEDIA_VIDEO)
-                    list.add(Manifest.permission.READ_MEDIA_AUDIO)
-                } else {
-                    list.add(Manifest.permission.READ_EXTERNAL_STORAGE)
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    list.add(Manifest.permission.POST_NOTIFICATIONS)
-                }
-                return list.toTypedArray()
-            }
+        const val EXTRA_PERMISSIONS = "permission_names"
+        const val EXTRA_FEATURE = "permission_feature"
+        private const val REQUEST_CODE = 100
+        private const val REQUEST_HISTORY_PREFS = "permission_request_history"
 
-        fun allGranted(context: Context): Boolean {
-            val basicGranted = REQUIRED_PERMISSIONS.all { perm ->
-                ContextCompat.checkSelfPermission(context, perm) ==
-                    PackageManager.PERMISSION_GRANTED
+        fun voicePermissions(): Array<String> {
+            val permissions = mutableListOf(android.Manifest.permission.RECORD_AUDIO)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                permissions.add(android.Manifest.permission.POST_NOTIFICATIONS)
             }
-            // Special permissions (write settings, all-files-access,
-            // battery optimization, overlay) are intentionally NOT
-            // part of this gate, matching how they already behaved
-            // before the overlay permission was added back — they're
-            // requested once during requestAllPermissions() but don't
-            // block onboarding completion if skipped, since the app
-            // is still usable without them, just with reduced features.
-            return basicGranted
+            return permissions.toTypedArray()
+        }
+
+        fun requestForFeature(context: Context, feature: String, permissions: Array<String>) {
+            if (permissions.isEmpty()) return
+            val intent = Intent(context, PermissionActivity::class.java).apply {
+                putExtra(EXTRA_FEATURE, feature)
+                putExtra(EXTRA_PERMISSIONS, permissions)
+                if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
         }
     }
-    // ─── companion object ends here ───────────────────────────────
 
-    // ─── COLORS ───────────────────────────────────────────────────
     private val darkBg = Color.parseColor("#060D18")
     private val darkHeader = Color.parseColor("#0D1B2E")
-    private val darkDivider = Color.parseColor("#1E3A5F")
     private val accentBlue = Color.parseColor("#2563EB")
-    private val textPrimary = Color.WHITE
-    private val textSecondary = Color.parseColor("#94A3B8")
+    private val secondaryText = Color.parseColor("#94A3B8")
+    private var permissionNames = emptyArray<String>()
+    private var featureName = "this feature"
+    private var hadRequestedBefore = false
+    private var waitingForSettings = false
+    private lateinit var statusText: TextView
+    private lateinit var actionButton: TextView
+    private lateinit var skipButton: TextView
 
-    // ─── LIFECYCLE ────────────────────────────────────────────────
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        buildUI()
+        permissionNames = intent.getStringArrayExtra(EXTRA_PERMISSIONS) ?: emptyArray()
+        featureName = intent.getStringExtra(EXTRA_FEATURE) ?: "this feature"
+        buildUi()
+        refreshPermissionState()
     }
 
     override fun onResume() {
         super.onResume()
-        if (allGranted(this)) {
-            proceedToNext()
+        if (waitingForSettings) {
+            waitingForSettings = false
+            if (missingPermissions().isEmpty()) {
+                finish()
+            } else {
+                statusText.text = "Access is still off. You can enable it in Settings or return to Gideon."
+                actionButton.text = "Open App Settings"
+            }
         }
     }
 
-    // ─── UI ───────────────────────────────────────────────────────
-    private fun buildUI() {
+    private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(darkBg)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.MATCH_PARENT
-            )
         }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(28.dp, 40.dp, 28.dp, 24.dp)
+            setBackgroundColor(darkHeader)
+        }
+        header.addView(TextView(this).apply {
+            text = if (permissionNames.isEmpty()) "Optional feature access" else "Allow access for $featureName?"
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+        })
+        header.addView(TextView(this).apply {
+            text = if (permissionNames.isEmpty())
+                "You can continue without optional permissions. Gideon will ask for access only when a feature needs it."
+            else
+                "Gideon needs the access below to use $featureName. You can decline and continue using other features."
+            textSize = 14f
+            setTextColor(secondaryText)
+            gravity = Gravity.CENTER
+            setPadding(0, 12.dp, 0, 0)
+        })
+        root.addView(header)
 
-        root.addView(buildHeader())
-        root.addView(buildPermissionList())
-        root.addView(buildGrantButton())
+        val content = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+            isFillViewport = true
+        }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24.dp, 24.dp, 24.dp, 24.dp)
+        }
+        body.addView(TextView(this).apply {
+            text = if (permissionNames.isEmpty())
+                "Microphone, camera, contacts, messages, calendar, location, media and notification access are optional and are requested when their features are used. Special access such as overlays and file access is also optional."
+            else
+                permissionDescription()
+            textSize = 15f
+            setTextColor(Color.WHITE)
+        })
+        statusText = TextView(this).apply {
+            textSize = 13f
+            setTextColor(secondaryText)
+            setPadding(0, 16.dp, 0, 0)
+        }
+        body.addView(statusText)
+        content.addView(body)
+        root.addView(content)
 
+        actionButton = button(if (permissionNames.isEmpty()) "Continue to Gideon" else "Allow for this feature") {
+            if (permissionNames.isEmpty()) proceedToNext() else onPrimaryAction()
+        }
+        skipButton = button(if (permissionNames.isEmpty()) "Not now" else "Continue without access") {
+            if (permissionNames.isEmpty()) finish() else finish()
+        }
+        root.addView(actionButton)
+        root.addView(skipButton)
         setContentView(root)
         window.statusBarColor = darkHeader
     }
 
-    private fun buildHeader(): LinearLayout {
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(darkHeader)
-            setPadding(32.dp, 48.dp, 32.dp, 32.dp)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-
-        val iconParams = LinearLayout.LayoutParams(80.dp, 80.dp)
-        iconParams.gravity = Gravity.CENTER_HORIZONTAL
-        iconParams.bottomMargin = 20.dp
-
-        val icon = android.widget.ImageView(this).apply {
-            setImageResource(R.drawable.gideon_icon)
-            layoutParams = iconParams
-        }
-
-        val titleParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        titleParams.bottomMargin = 8.dp
-
-        val title = TextView(this).apply {
-            text = "Gideon needs a few permissions"
-            textSize = 20f
-            setTextColor(textPrimary)
-            setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            layoutParams = titleParams
-        }
-
-        val subtitle = TextView(this).apply {
-            text = "These are required for Gideon to work as your assistant"
-            textSize = 13f
-            setTextColor(textSecondary)
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-
-        header.addView(icon)
-        header.addView(title)
-        header.addView(subtitle)
-        return header
-    }
-
-    private fun buildPermissionList(): ScrollView {
-        val scrollParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            0, 1f
-        )
-
-        val scroll = ScrollView(this).apply {
-            layoutParams = scrollParams
-            isVerticalScrollBarEnabled = false
-        }
-
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(20.dp, 24.dp, 20.dp, 24.dp)
-        }
-
-        val items = listOf(
-            PermItem(
-                "Microphone",
-                "Required for voice commands and wake word detection"
-            ),
-            PermItem(
-                "Usage Access",
-                "Required for screen time tracking and strict mode"
-            ),
-            PermItem(
-                "Camera",
-                "Required to control the flashlight"
-            ),
-            PermItem(
-                "Phone and Contacts",
-                "Required to make calls and dial contacts by name"
-            ),
-            PermItem(
-                "SMS",
-                "Required to send text messages on your behalf"
-            ),
-            PermItem(
-                "Calendar",
-                "Required to create and read events on your calendar"
-            ),
-            PermItem(
-                "Location",
-                "Required to answer where-am-I and navigation requests"
-            ),
-            PermItem(
-                "Contacts (write)",
-                "Required to save new contacts you ask Gideon to add"
-            ),
-            PermItem(
-                "Files and media",
-                "Required to search your photos, videos, and audio files"
-            ),
-            PermItem(
-                "All files access",
-                "Optional — needed only if you want Gideon to find documents like a CV or PDF, granted on a separate settings screen after you tap below"
-            ),
-            PermItem(
-                "Notifications",
-                "Required for assistant notifications and alerts"
-            ),
-            PermItem(
-                "Battery optimization",
-                "Required for wake word to work in background"
-            ),
-            PermItem(
-                "Floating bubble",
-                "Required so Gideon can show its listening/thinking/speaking state as a small floating orb when you're outside the app — granted on a separate settings screen after you tap below"
-            ),
-            PermItem(
-                "Write settings",
-                "Required to control brightness by voice"
-            )
-        )
-
-        items.forEachIndexed { index, item ->
-            container.addView(buildPermRow(item))
-            if (index < items.size - 1) {
-                container.addView(buildDivider())
+    private fun permissionDescription(): String {
+        val names = permissionNames.map { permission ->
+            when (permission) {
+                android.Manifest.permission.RECORD_AUDIO -> "Microphone (voice commands and wake word)"
+                android.Manifest.permission.CAMERA -> "Camera (flashlight command)"
+                android.Manifest.permission.WRITE_CONTACTS -> "Contacts (save a contact you ask Gideon to add)"
+                android.Manifest.permission.SEND_SMS -> "SMS (send a message you request)"
+                android.Manifest.permission.READ_CALENDAR,
+                android.Manifest.permission.WRITE_CALENDAR -> "Calendar (find a writable calendar and create an event)"
+                android.Manifest.permission.ACCESS_FINE_LOCATION,
+                android.Manifest.permission.ACCESS_COARSE_LOCATION -> "Location (answer a location request)"
+                android.Manifest.permission.READ_EXTERNAL_STORAGE,
+                android.Manifest.permission.READ_MEDIA_IMAGES,
+                android.Manifest.permission.READ_MEDIA_VIDEO,
+                android.Manifest.permission.READ_MEDIA_AUDIO -> "Media and files (file search; results may be incomplete)"
+                android.Manifest.permission.POST_NOTIFICATIONS -> "Notifications Gideon posts"
+                else -> "${permission.substringAfterLast('.')} access"
             }
-        }
-
-        scroll.addView(container)
-        return scroll
+        }.distinct()
+        return names.joinToString("\n\n") + "\n\nAndroid will ask you to grant this access. Gideon does not need it to open the app."
     }
 
-    private fun buildPermRow(item: PermItem): LinearLayout {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            val params = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            params.topMargin = 12.dp
-            params.bottomMargin = 12.dp
-            layoutParams = params
+    private fun button(label: String, action: () -> Unit): TextView = TextView(this).apply {
+        text = label
+        textSize = 15f
+        setTextColor(Color.WHITE)
+        setTypeface(null, Typeface.BOLD)
+        gravity = Gravity.CENTER
+        setPadding(16.dp, 16.dp, 16.dp, 16.dp)
+        background = GradientDrawable().apply {
+            setColor(accentBlue)
+            cornerRadius = 14.dp.toFloat()
         }
-
-        val dotParams = LinearLayout.LayoutParams(10.dp, 10.dp)
-        dotParams.setMargins(0, 0, 16.dp, 0)
-        dotParams.gravity = Gravity.CENTER_VERTICAL
-
-        val dot = View(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(accentBlue)
-            }
-            layoutParams = dotParams
-        }
-
-        val textCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
-            )
-        }
-
-        val titleView = TextView(this).apply {
-            text = item.title
-            textSize = 14f
-            setTextColor(textPrimary)
-            setTypeface(null, Typeface.BOLD)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-
-        val descParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        descParams.topMargin = 3.dp
-
-        val descView = TextView(this).apply {
-            text = item.desc
-            textSize = 12f
-            setTextColor(textSecondary)
-            layoutParams = descParams
-        }
-
-        textCol.addView(titleView)
-        textCol.addView(descView)
-        row.addView(dot)
-        row.addView(textCol)
-        return row
+        val params = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        params.setMargins(24.dp, 8.dp, 24.dp, 4.dp)
+        layoutParams = params
+        setOnClickListener { action() }
     }
 
-    private fun buildDivider(): View {
-        return View(this).apply {
-            setBackgroundColor(darkDivider)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 1
-            )
-        }
+    private fun missingPermissions(): List<String> = permissionNames.filter {
+        ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
     }
 
-    private fun buildGrantButton(): TextView {
-        val params = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            LinearLayout.LayoutParams.WRAP_CONTENT
-        )
-        params.setMargins(24.dp, 16.dp, 24.dp, 48.dp)
-
-        return TextView(this).apply {
-            text = "Grant Permissions"
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setPadding(0, 18.dp, 0, 18.dp)
-            setTypeface(null, Typeface.BOLD)
-            layoutParams = params
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                setColor(accentBlue)
-                cornerRadius = 14f.dp
-            }
-            setOnClickListener {
-                requestAllPermissions()
-            }
-        }
-    }
-
-    // ─── PERMISSION REQUEST FLOW ──────────────────────────────────
-    private fun requestAllPermissions() {
-        val notGranted = REQUIRED_PERMISSIONS.filter { perm ->
-            ContextCompat.checkSelfPermission(this, perm) !=
-                PackageManager.PERMISSION_GRANTED
-        }
-
-        if (notGranted.isNotEmpty()) {
-            ActivityCompat.requestPermissions(
-                this, notGranted.toTypedArray(), 100
-            )
+    private fun refreshPermissionState() {
+        if (permissionNames.isEmpty()) {
+            statusText.text = "No optional access is needed to continue."
             return
         }
-        
-        // usage stats for screen time
-if (!UsageMonitor.hasPermission(this)) {
-    Toast.makeText(
-        this,
-        "Please grant usage access for screen time tracking",
-        Toast.LENGTH_LONG
-    ).show()
-    try {
-        startActivity(
-            Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-        )
-    } catch (e: Exception) {
-        e.printStackTrace()
-    }
-}
-
-        // write settings for brightness
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (!android.provider.Settings.System.canWrite(this)) {
-                Toast.makeText(
-                    this,
-                    "Please allow Gideon to modify system settings",
-                    Toast.LENGTH_LONG
-                ).show()
-                try {
-                    startActivity(
-                        Intent(
-                            android.provider.Settings
-                                .ACTION_MANAGE_WRITE_SETTINGS,
-                            android.net.Uri.parse("package:$packageName")
-                        )
-                    )
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
+        if (missingPermissions().isEmpty()) {
+            finish()
+            return
         }
-
-        // all files access — needed for filesearch to see documents
-        // (PDF, DOCX, etc), not just photos/video/audio. Same category
-        // of special permission as write-settings above: can't go
-        // through the normal requestPermissions() array, Android only
-        // grants it via this dedicated per-app settings screen.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            if (!android.os.Environment.isExternalStorageManager()) {
-                Toast.makeText(
-                    this,
-                    "Please allow Gideon full file access so it can find documents like your CV",
-                    Toast.LENGTH_LONG
-                ).show()
-                try {
-                    startActivity(
-                        Intent(
-                            android.provider.Settings
-                                .ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                            android.net.Uri.parse("package:$packageName")
-                        )
-                    )
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-        }
-
-        // battery optimization
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val pm = getSystemService(android.os.PowerManager::class.java)
-                if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                    startActivity(
-                        Intent(
-                            android.provider.Settings
-                                .ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                            android.net.Uri.parse("package:$packageName")
-                        )
-                    )
-                }
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-
-        // floating bubble overlay — re-added. Was previously stripped
-        // out ("overlay permission check removed since we removed
-        // overlay service") when GideonOverlayService was dormant with
-        // no real orb and nothing ever calling .start() on it. Now
-        // that it's a real floating orb driven by WakeWordService's
-        // voice state, this needs to actually be requested, same as
-        // write-settings/all-files-access above — SYSTEM_ALERT_WINDOW
-        // is a special permission, not part of the requestPermissions()
-        // array, only grantable through this dedicated settings screen.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (!android.provider.Settings.canDrawOverlays(this)) {
-                Toast.makeText(
-                    this,
-                    "Please allow Gideon to display over other apps for the floating orb",
-                    Toast.LENGTH_LONG
-                ).show()
-                try {
-                    startActivity(
-                        Intent(
-                            android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            android.net.Uri.parse("package:$packageName")
-                        )
-                    )
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-        }
-
-        proceedToNext()
+        val history = getSharedPreferences(REQUEST_HISTORY_PREFS, MODE_PRIVATE)
+        hadRequestedBefore = permissionNames.any { history.getBoolean(it, false) }
+        statusText.text = "Access has not been granted. You can try again or continue without it."
+        actionButton.text = "Allow for this feature"
     }
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
+    private fun onPrimaryAction() {
+        if (actionButton.text == "Open App Settings") {
+            waitingForSettings = true
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            return
+        }
+        val missing = missingPermissions()
+        if (missing.isEmpty()) {
+            finish()
+            return
+        }
+        hadRequestedBefore = missing.any {
+            getSharedPreferences(REQUEST_HISTORY_PREFS, MODE_PRIVATE).getBoolean(it, false)
+        }
+        ActivityCompat.requestPermissions(this, missing.toTypedArray(), REQUEST_CODE)
+    }
+
+    @Deprecated("Permission result callback retained for the project's AndroidX-compatible request flow")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 100) {
-            val denied = grantResults.filter {
-                it != PackageManager.PERMISSION_GRANTED
-            }
-            if (denied.isEmpty()) {
-                requestAllPermissions()
-            } else {
-                Toast.makeText(
-                    this,
-                    "Some permissions were denied. Gideon may not work fully.",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+        if (requestCode != REQUEST_CODE) return
+        getSharedPreferences(REQUEST_HISTORY_PREFS, MODE_PRIVATE).edit().apply {
+            permissions.forEach { putBoolean(it, true) }
+        }.apply()
+        val missing = missingPermissions()
+        if (missing.isEmpty()) {
+            finish()
+            return
         }
+        val permanentlyDenied = hadRequestedBefore && missing.any {
+            !ActivityCompat.shouldShowRequestPermissionRationale(this, it)
+        }
+        statusText.text = if (permanentlyDenied)
+            "Android will not show this permission prompt again. Open App Settings to enable access, or continue without it."
+        else
+            "Access was denied. You can retry for $featureName or continue without it."
+        actionButton.text = if (permanentlyDenied) "Open App Settings" else "Try again"
     }
 
-    // ─── NAVIGATION ───────────────────────────────────────────────
     private fun proceedToNext() {
         try {
             val next = when {
-                !PrivacyActivity.hasAccepted(this) ->
-                    Intent(this, PrivacyActivity::class.java)
-                !PersonalityManager(this).isOnboardingDone() ->
-                    Intent(this, OnboardingActivity::class.java)
-                else ->
-                    Intent(this, MainActivity::class.java)
+                !PrivacyActivity.hasAccepted(this) -> Intent(this, PrivacyActivity::class.java)
+                !PersonalityManager(this).isOnboardingDone() -> Intent(this, OnboardingActivity::class.java)
+                else -> Intent(this, MainActivity::class.java)
             }
-            next.addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TASK
-            )
+            next.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             startActivity(next)
             finish()
         } catch (e: Exception) {
-            e.printStackTrace()
-            startActivity(
-                Intent(this, MainActivity::class.java).apply {
-                    addFlags(
-                        Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_CLEAR_TASK
-                    )
-                }
-            )
-            finish()
+            statusText.text = "Gideon could not continue. Please retry. Details: ${e.localizedMessage ?: "unknown error"}"
+            actionButton.text = "Retry"
         }
     }
 
-    // ─── HELPERS ──────────────────────────────────────────────────
-    private val Int.dp: Int
-        get() = (this * resources.displayMetrics.density).toInt()
-
-    private val Float.dp: Float
-        get() = (this * resources.displayMetrics.density)
+    private val Int.dp: Int get() = (this * resources.displayMetrics.density + 0.5f).toInt()
 }

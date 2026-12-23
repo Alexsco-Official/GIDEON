@@ -113,7 +113,7 @@ class KnowledgeUniverseActivity : AppCompatActivity() {
         }
 
         val emptyState = TextView(this).apply {
-            text = "No knowledge stored yet.\nTalk to Gideon, then run extraction, and it'll show up here."
+            text = "The knowledge graph is temporarily unavailable pending a verified, authenticated backend API."
             textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(Color.parseColor("#8494A8"))
@@ -122,7 +122,7 @@ class KnowledgeUniverseActivity : AppCompatActivity() {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER
             )
-            visibility = View.GONE
+            visibility = View.VISIBLE
         }
 
         val loadingState = TextView(this).apply {
@@ -133,6 +133,7 @@ class KnowledgeUniverseActivity : AppCompatActivity() {
             layoutParams = FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER
             )
+            visibility = View.GONE
         }
 
         universeView = KnowledgeUniverseView(this).apply {
@@ -199,55 +200,9 @@ class KnowledgeUniverseActivity : AppCompatActivity() {
         root.addView(detailPanel)
         setContentView(root)
 
-        refreshBtn.setOnClickListener { loadGraph(emptyState, loadingState) }
-        loadGraph(emptyState, loadingState)
-    }
-
-    private fun loadGraph(emptyState: TextView, loadingState: TextView) {
-        loadingState.visibility = View.VISIBLE
-        emptyState.visibility = View.GONE
-
-        GideonClient.fetchKnowledgeGraph { response ->
-            loadingState.visibility = View.GONE
-
-            if (response == null) {
-                emptyState.text = "Couldn't reach Gideon right now.\nPull to refresh once you're back online."
-                emptyState.visibility = View.VISIBLE
-                universeView.setNodes(emptyList())
-                return@fetchKnowledgeGraph
-            }
-
-            val nodesArray = response.optJSONArray("nodes")
-            if (nodesArray == null || nodesArray.length() == 0) {
-                emptyState.text = "No knowledge stored yet.\nTalk to Gideon, then run extraction, and it'll show up here."
-                emptyState.visibility = View.VISIBLE
-                universeView.setNodes(emptyList())
-                return@fetchKnowledgeGraph
-            }
-
-            val nodes = mutableListOf<KnowledgeGraphNode>()
-            for (i in 0 until nodesArray.length()) {
-                val obj = nodesArray.optJSONObject(i) ?: continue
-                val relatedArray = obj.optJSONArray("related_to")
-                val related = mutableListOf<String>()
-                if (relatedArray != null) {
-                    for (j in 0 until relatedArray.length()) {
-                        relatedArray.optString(j, null)?.let { related.add(it) }
-                    }
-                }
-                nodes.add(
-                    KnowledgeGraphNode(
-                        id = obj.optString("id", ""),
-                        label = obj.optString("label", "Untitled"),
-                        category = obj.optString("category", "idea"),
-                        relatedTo = related
-                    )
-                )
-            }
-
-            emptyState.visibility = View.GONE
-            universeView.setNodes(nodes)
-        }
+        universeView.setNodes(emptyList())
+        refreshBtn.isEnabled = false
+        refreshBtn.alpha = 0.5f
     }
 
     // ── DETAIL PANEL open/close ─────────────────────────────────

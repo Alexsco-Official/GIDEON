@@ -131,13 +131,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    internal val quickCommandReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            val command = intent?.getStringExtra("command") ?: return
-            handleUserMessage(command)
-        }
-    }
-
     internal val screenContextReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val text = intent?.getStringExtra("text") ?: return
@@ -157,13 +150,6 @@ class MainActivity : AppCompatActivity() {
     // ─── LIFECYCLE ────────────────────────────────────────────────
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // permission check
-        if (!PermissionActivity.allGranted(this)) {
-            startActivity(Intent(this, PermissionActivity::class.java))
-            finish()
-            return
-        }
 
         // privacy check
         if (!PrivacyActivity.hasAccepted(this)) {
@@ -308,14 +294,6 @@ class MainActivity : AppCompatActivity() {
         isDarkTheme = themeManager.isDark()
         chatRoomManager = ChatRoomManager(this)
 
-        // keep wake word alive
-        WakeWordJobService.schedule(this)
-
-        // register quick command receiver
-        registerQuickCommandReceiver()
-
-        QuickCommandService.start(this)
-
         // ensure a default room exists for history saving
         ensureDefaultRoom()
 
@@ -404,21 +382,12 @@ class MainActivity : AppCompatActivity() {
         // this just stops routing incoming events to a dead Activity.
         GideonSocket.unregisterMainActivity()
 
-        // Bug fix: this was throwing-and-catching on every fresh-install
-        // launch (Splash -> MainActivity -> immediate redirect to
-        // PermissionActivity before permissions are granted, destroying
-        // MainActivity before speechRecognizer's lateinit ever gets set
-        // up). Harmless — already caught, never crashed — but a proper
-        // initialization check is cleaner than relying on an exception
-        // for normal control flow.
+        // Speech recognition resources may not have been initialized if
+        // startup routed through privacy or onboarding before this screen.
         if (::speechRecognizer.isInitialized) {
             try { speechRecognizer.destroy() }
             catch (e: Exception) { e.printStackTrace() }
         }
-        // quickCommandReceiver is a plain val (always constructed), not
-        // lateinit — safeUnregister() already catches "never registered"
-        // safely on its own, so this didn't need the same treatment.
-        safeUnregister(quickCommandReceiver)
         // Bug fix (confirmed via crash log): the orb's old infinite-repeat
         // ValueAnimators used to survive Activity destruction and crash
         // touching `binding` after it was nulled below. GideonCoreView
@@ -446,22 +415,6 @@ override fun onBackPressed() {
 }
 
     // ─── RECEIVER REGISTRATION HELPERS ───────────────────────────
-    private fun registerQuickCommandReceiver() {
-        val filter = IntentFilter("com.gideon.bridge.QUICK_COMMAND")
-        try {
-            if (Build.VERSION.SDK_INT >= 33) {
-                registerReceiver(
-                    quickCommandReceiver, filter,
-                    Context.RECEIVER_NOT_EXPORTED
-                )
-            } else {
-                registerReceiver(quickCommandReceiver, filter)
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
     private fun registerWakeWordReceiver() {
         val filter = IntentFilter(WakeWordService.ACTION_WAKE_WORD_DETECTED).also {
             it.addAction("com.gideon.bridge.SESSION_ENDED")

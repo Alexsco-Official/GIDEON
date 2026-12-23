@@ -83,11 +83,6 @@ class GideonCore(private val context: Context) {
             voiceController.speakShort(speech)
         }
 
-        val strictController = StrictModeController(context)
-        if (strictController.getLevel() != StrictModeController.LEVEL_OFF) {
-            strictController.start()
-        }
-
         monitorHandler.postDelayed(monitorRunnable, 60000L)
     }
 
@@ -128,35 +123,6 @@ class GideonCore(private val context: Context) {
 
         executor.execute {
             try {
-                // agent-level tasks
-                val agentController = AgentController(context)
-                val plan = agentController.buildPlan(input)
-                if (plan != null) {
-                    mainHandler.post { onThinking?.invoke() }
-                    agentController.executePlan(
-                        plan,
-                        onStepUpdate = { step ->
-                            mainHandler.post { onReplyReceived?.invoke(step) }
-                        },
-                        onComplete = { summary ->
-                            mainHandler.post {
-                                onReplyReceived?.invoke(summary)
-                                // bug fix: this used to speak unconditionally —
-                                // every other path (offline commands, streaming)
-                                // already respects the voice_enabled setting,
-                                // this one didn't
-                                val prefs = context.getSharedPreferences(
-                                    "gideon_settings", Context.MODE_PRIVATE
-                                )
-                                if (prefs.getBoolean("voice_enabled", true)) {
-                                    speechManager.speak(summary)
-                                }
-                            }
-                        }
-                    )
-                    return@execute
-                }
-
                 // offline commands — these run in background now so
                 // PackageManager scans don't block the UI thread
                 //

@@ -412,11 +412,31 @@ object CommandToolHandler {
 
     private fun requestPermission(context: Context, forTool: String) {
         try {
-            Log.w(TAG, "$forTool: permission not granted, routing to PermissionActivity")
-            val intent = Intent(context, PermissionActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val permissions = when (forTool) {
+                "sms" -> arrayOf(Manifest.permission.SEND_SMS)
+                "calendar" -> arrayOf(
+                    Manifest.permission.READ_CALENDAR,
+                    Manifest.permission.WRITE_CALENDAR
+                )
+                "location" -> arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+                "contact" -> arrayOf(Manifest.permission.WRITE_CONTACTS)
+                "filesearch" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    arrayOf(
+                        Manifest.permission.READ_MEDIA_IMAGES,
+                        Manifest.permission.READ_MEDIA_VIDEO,
+                        Manifest.permission.READ_MEDIA_AUDIO
+                    )
+                } else {
+                    arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+                }
+                else -> emptyArray()
             }
-            context.startActivity(intent)
+            if (permissions.isEmpty()) return
+            Log.w(TAG, "$forTool: requesting only its required permission(s)")
+            PermissionActivity.requestForFeature(context, forTool, permissions)
         } catch (e: Exception) {
             Log.e(TAG, "Could not open PermissionActivity: ${e.message}")
         }

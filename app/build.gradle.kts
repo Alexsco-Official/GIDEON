@@ -104,20 +104,6 @@ android {
         // workspace trigger) — AGP 8.0 stopped auto-generating
         // BuildConfig unless this is explicitly turned on.
         buildConfig = true
-
-        // Phase 10 — added alone, nothing else changes in this file.
-        // If this fails to sync, the error is unambiguously about
-        // Compose setup, not tangled up with anything else.
-        compose = true
-    }
-
-    composeOptions {
-        // Must match Kotlin 1.8.21 exactly — see Google's official
-        // Compose-to-Kotlin compatibility table. Do not bump this
-        // without also bumping the Kotlin version in the project-level
-        // build.gradle.kts, or the build will fail with a compiler
-        // mismatch error.
-        kotlinCompilerExtensionVersion = "1.4.7"
     }
 }
 
@@ -150,24 +136,20 @@ tasks.configureEach {
 
 dependencies {
     implementation("androidx.constraintlayout:constraintlayout:2.2.2")
-    implementation("androidx.drawerlayout:drawerlayout:1.2.0")
-    implementation("com.google.android.material:material:1.14.0")
-    implementation("androidx.recyclerview:recyclerview:1.4.0")
-    implementation("androidx.appcompat:appcompat:1.8.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.12.0-alpha03")
-    implementation("androidx.activity:activity-ktx:1.14.0-alpha02")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.2")
+    implementation("androidx.activity:activity-ktx:1.8.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     implementation("com.alphacephei:vosk-android:0.3.75")
-    implementation("com.airbnb.android:lottie:6.7.1")
-    implementation("androidx.work:work-runtime-ktx:2.12.0-rc01")
-    implementation("androidx.core:core-splashscreen:1.2.0")
+    implementation("androidx.core:core-splashscreen:1.0.1")
 
     // Added for the workspace event system (GIDEON_EVENT_SCHEMA.md) —
-    // 1.5.1 is the version paired with Kotlin 1.8.21, matching how
-    // the Compose BOM below is also pinned to this exact Kotlin
-    // version. Bumping this without bumping Kotlin will break the build.
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0-RC")
+    // Keep the serialization compiler plugin aligned with Kotlin 1.8.21.
+    // The serialization runtime has its own version and remains pinned to
+    // the stable 1.5.1 release used by this Kotlin generation.
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.5.1")
 
     // SceneView/Filament removed — confirmed dead from the reverted
     // 3D attempt (see MainActivityUI.kt history: SurfaceView
@@ -177,16 +159,4 @@ dependencies {
     // itself, not a desktop with real headroom. Removing it fixes
     // both the build and the exact same problem a real low-budget
     // user's phone would hit at runtime.
-
-    // ── PHASE 10: JETPACK COMPOSE (2D canvas for the knowledge graph) ──
-    // BOM 2023.04.01 is the known-good pairing for compose-compiler
-    // 1.4.7 / Kotlin 1.8.21 — it pins consistent versions for every
-    // Compose artifact below so they can't drift out of sync with
-    // each other.
-    implementation(platform("androidx.compose:compose-bom:2023.04.01"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.activity:activity-compose:1.9.0")
-    debugImplementation("androidx.compose.ui:ui-tooling")
 }

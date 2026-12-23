@@ -34,24 +34,6 @@ class GideonApp : Application() {
             // "I will send your message automatically when you
             // reconnect" — that promise was silently broken outside
             // debug builds. Needs to run unconditionally.
-            // Bug fix: WakeWordRestartWorker (periodic health-check that
-            // recovers the wake-word service if Android kills it in the
-            // background) was previously never scheduled anywhere.
-            // BootReceiver now schedules it too, but that only fires on
-            // boot/app-update — a fresh install wouldn't get it until
-            // the next reboot. Scheduling it here as well covers that
-            // gap; KEEP policy makes this safe to call on every launch.
-            try {
-                val request = androidx.work.PeriodicWorkRequestBuilder<WakeWordRestartWorker>(
-                    15, java.util.concurrent.TimeUnit.MINUTES
-                ).build()
-                androidx.work.WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-                    "wake_word_restart",
-                    androidx.work.ExistingPeriodicWorkPolicy.KEEP,
-                    request
-                )
-            } catch (e: Exception) { e.printStackTrace() }
-
             NetworkManager.init(this)
         } catch (e: Exception) {
             e.printStackTrace()

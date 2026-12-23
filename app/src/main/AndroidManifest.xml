@@ -206,11 +206,6 @@
             android:exported="false"
             android:windowSoftInputMode="adjustNothing"/>
 
-        <activity
-    android:name=".OnboardingFeatureActivity"
-    android:theme="@style/Theme.AppCompat.NoActionBar"
-    android:exported="false"/>
-
         <!-- ── SERVICES ───────────────────────────────────────── -->
 
         <!-- Wake word background listener -->
@@ -221,12 +216,6 @@
             android:stopWithTask="false"
             android:foregroundServiceType="microphone"/>
 
-        <!-- Wake word job scheduler (15-min reschedule) -->
-        <service
-            android:name=".WakeWordJobService"
-            android:permission="android.permission.BIND_JOB_SERVICE"
-            android:exported="true"/>
-
         <!-- Notification reader -->
         <service
             android:name=".GideonNotificationService"
@@ -236,17 +225,6 @@
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService"/>
             </intent-filter>
-        </service>
-
-        <!-- Quick command overlay -->
-        <service
-            android:name=".QuickCommandService"
-            android:enabled="true"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="quickCommands"/>
         </service>
 
         <!-- General overlay service. Also hosts ScreenStateReceiver,
@@ -263,75 +241,7 @@
                 android:value="assistantOverlay"/>
         </service>
 
-        <!-- Accessibility service (screen reading, global actions) -->
-        <service
-            android:name=".GideonAccessibilityService"
-            android:exported="true"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:label="Gideon Assistant">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService"/>
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_config"/>
-        </service>
-
-        <!-- Voice interaction service (home button hold / default assistant) -->
-        <!--
-          Bug fix: this used to be a single <service> entry for
-          GideonAssistService declared with a VoiceInteractionService
-          intent-filter — but GideonAssistService actually extends
-          VoiceInteractionSessionService (see GideonAssistService.kt),
-          a different, unrelated base class. Android's voice interaction
-          framework needs two separate services: a VoiceInteractionService
-          (the top-level entry point Android's "Digital assistant app"
-          picker discovers) and a VoiceInteractionSessionService (returns
-          the actual VoiceInteractionSession when invoked). Split into
-          the correct two below.
-        -->
-        <service
-            android:name=".GideonVoiceInteractionService"
-            android:exported="true"
-            android:permission="android.permission.BIND_VOICE_INTERACTION">
-            <intent-filter>
-                <action android:name="android.service.voice.VoiceInteractionService"/>
-            </intent-filter>
-            <meta-data
-                android:name="android.voice_interaction"
-                android:resource="@xml/interaction_service"/>
-        </service>
-
-        <service
-            android:name=".GideonAssistService"
-            android:exported="true"
-            android:permission="android.permission.BIND_VOICE_INTERACTION"/>
-
         <!-- ── RECEIVERS ──────────────────────────────────────── -->
-
-        <!-- Boot receiver (restarts wake word after reboot) -->
-        <receiver
-            android:name=".BootReceiver"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
-            </intent-filter>
-        </receiver>
-
-        <!-- Device admin (for lock screen control) -->
-        <receiver
-            android:name=".GideonDeviceAdmin"
-            android:exported="true"
-            android:permission="android.permission.BIND_DEVICE_ADMIN">
-            <meta-data
-                android:name="android.app.device_admin"
-                android:resource="@xml/device_admin"/>
-            <intent-filter>
-                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED"/>
-            </intent-filter>
-        </receiver>
 
         <!-- Note: ScreenStateReceiver (screen on/off, used for ambient
              reactions) is intentionally NOT declared here. It's

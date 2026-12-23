@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -437,8 +438,60 @@ class SettingsActivity : AppCompatActivity() {
         subLabel?.text = if (isEnabled) "Say \"Hey Gideon\" to activate"
             else "Wake word is off"
 
+        var restoringToggle = false
         toggle.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean(KEY_WAKE_WORD_ENABLED, isChecked).apply()
+            if (restoringToggle) return@setOnCheckedChangeListener
+
+            val previousValue = prefs.getBoolean(KEY_WAKE_WORD_ENABLED, true)
+            if (isChecked && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                restoringToggle = true
+                toggle.isChecked = previousValue
+                updateToggleColors(toggle, previousValue)
+                subLabel?.text = if (previousValue) "Say \"Hey Gideon\" to activate"
+                    else "Wake word is off"
+                restoringToggle = false
+                Toast.makeText(
+                    this,
+                    "Microphone access is needed for wake-word listening. Enable it, then turn wake word on again.",
+                    Toast.LENGTH_LONG
+                ).show()
+                PermissionActivity.requestForFeature(
+                    this,
+                    "wake-word listening",
+                    PermissionActivity.voicePermissions()
+                )
+                return@setOnCheckedChangeListener
+            }
+            val saved = prefs.edit()
+                .putBoolean(KEY_WAKE_WORD_ENABLED, isChecked)
+                .commit()
+            if (!saved) {
+                // A failed commit may still have changed SharedPreferences' in-memory value.
+                // Restore the prior value and UI state before returning.
+                val restored = prefs.edit()
+                    .putBoolean(KEY_WAKE_WORD_ENABLED, previousValue)
+                    .commit()
+                if (!restored) {
+                    Log.e(
+                        "SettingsActivity",
+                        "Failed to restore the previous wake-word preference after save failure"
+                    )
+                }
+                restoringToggle = true
+                toggle.isChecked = previousValue
+                updateToggleColors(toggle, previousValue)
+                subLabel?.text = if (previousValue) "Say \"Hey Gideon\" to activate"
+                    else "Wake word is off"
+                restoringToggle = false
+                Toast.makeText(
+                    this, "Wake-word setting could not be saved", Toast.LENGTH_SHORT
+                ).show()
+                return@setOnCheckedChangeListener
+            }
+
+            if (!isChecked) WakeWordService.stop(this)
             updateToggleColors(toggle, isChecked)
             subLabel?.text = if (isChecked) "Say \"Hey Gideon\" to activate"
                 else "Wake word is off"
@@ -520,117 +573,21 @@ class SettingsActivity : AppCompatActivity() {
     private fun setupStrictMode() {
         val strictRow = try { findViewById<LinearLayout>(R.id.strictModeRow) }
             catch (e: Exception) { return }
-
-        val sc = StrictModeController(this)
         val subLabel = try { findViewById<TextView>(R.id.strictModeSubLabel) }
             catch (e: Exception) { null }
 
-        subLabel?.text = "${sc.getLevelName()} — ${sc.getLevelDescription()}"
-
+        subLabel?.text = "Unavailable — app monitoring and enforcement are not implemented"
         strictRow.setOnClickListener {
-            val levels = arrayOf(
-                "Off — No restrictions",
-                "Gentle — Reminders and suggestions",
-                "Focus — App time limits and blocking",
-                "Discipline — Aggressive enforcement"
-            )
-            val current = sc.getLevel()
-
             AlertDialog.Builder(this)
-                .setTitle("Strict Mode Level")
-                .setSingleChoiceItems(levels, current) { dialog, which ->
-                    sc.setLevel(which)
-                    subLabel?.text =
-                        "${sc.getLevelName()} — ${sc.getLevelDescription()}"
-                    val msg = when (which) {
-                        StrictModeController.LEVEL_GENTLE ->
-                            "Gentle mode on."
-                        StrictModeController.LEVEL_FOCUS ->
-                            "Focus mode on. App time limits are active."
-                        StrictModeController.LEVEL_DISCIPLINE ->
-                            "Discipline mode on. Distractions will be blocked."
-                        else -> "Strict mode off."
-                    }
-                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-                    dialog.dismiss()
-                }
-                .setNeutralButton("Manage Apps") { _, _ ->
-                    showManageBlockedApps(sc)
-                }
-                .setPositiveButton("Set Time Limits") { _, _ ->
-                    showTimeLimitsDialog(sc)
-                }
-                .setNegativeButton("Cancel", null)
+                .setTitle("Strict Mode Unavailable")
+                .setMessage(
+                    "App usage monitoring, session limits, and app blocking " +
+                    "are not implemented. Usage Access is optional and is " +
+                    "not currently used to collect usage statistics."
+                )
+                .setPositiveButton("OK", null)
                 .show()
         }
-    }
-
-    private fun showManageBlockedApps(sc: StrictModeController) {
-        val apps = try {
-            val pm = packageManager
-            val intent = Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
-            }
-            pm.queryIntentActivities(intent, 0)
-                .map { it.activityInfo.packageName }
-                .distinct()
-                .filter { it != "com.gideon.bridge" }
-                .map { pkg ->
-                    val label = try {
-                        pm.getApplicationLabel(
-                            pm.getApplicationInfo(pkg, 0)
-                        ).toString()
-                    } catch (e: Exception) { pkg }
-                    Pair(pkg, label)
-                }
-                .sortedBy { it.second }
-        } catch (e: Exception) { emptyList() }
-
-        if (apps.isEmpty()) {
-            Toast.makeText(this, "No apps found", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val labels = apps.map { it.second }.toTypedArray()
-        val blocked = sc.getUserBlockedApps()
-        val checked = apps.map { blocked.contains(it.first) }.toBooleanArray()
-
-        AlertDialog.Builder(this)
-            .setTitle("Apps to Monitor")
-            .setMessage("Select apps Gideon should monitor and limit")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
-                val pkg = apps[which].first
-                if (isChecked) sc.addBlockedApp(pkg)
-                else sc.removeBlockedApp(pkg)
-            }
-            .setPositiveButton("Done") { _, _ ->
-                Toast.makeText(this, "App list updated", Toast.LENGTH_SHORT).show()
-            }
-            .show()
-    }
-
-    private fun showTimeLimitsDialog(sc: StrictModeController) {
-        val options = arrayOf(
-            "15 minutes", "30 minutes", "45 minutes", "1 hour", "2 hours"
-        )
-        val values = intArrayOf(15, 30, 45, 60, 120)
-        val current = values.indexOfFirst {
-            it == sc.getSessionLimitMinutes()
-        }.coerceAtLeast(0)
-
-        AlertDialog.Builder(this)
-            .setTitle("Session Limit Per App")
-            .setSingleChoiceItems(options, current) { dialog, which ->
-                sc.setSessionLimitMinutes(values[which])
-                Toast.makeText(
-                    this,
-                    "Session limit set to ${options[which]}",
-                    Toast.LENGTH_SHORT
-                ).show()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
     }
 
     // ─── ASSISTANT SECTION ────────────────────────────────────────
@@ -640,61 +597,13 @@ class SettingsActivity : AppCompatActivity() {
 
         assistRow.setOnClickListener {
             AlertDialog.Builder(this)
-                .setTitle("Enable Gideon Assistant Features")
+                .setTitle("Assistant Integrations Temporarily Unavailable")
                 .setMessage(
-                    "For full assistant powers enable two things:\n\n" +
-                    "1. DEFAULT ASSISTANT\n" +
-                    "   Settings > Apps > Default apps >\n" +
-                    "   Digital assistant > Select Gideon\n\n" +
-                    "2. ACCESSIBILITY\n" +
-                    "   Settings > Accessibility >\n" +
-                    "   Downloaded apps > Gideon > Enable\n\n" +
-                    "These allow Gideon to read the screen and " +
-                    "respond to home button hold."
+                    "Screen-reading, default-assistant, and device-admin " +
+                    "integrations are temporarily unavailable. Gideon's " +
+                    "in-app voice commands remain available."
                 )
-                .setPositiveButton("Open Accessibility") { _, _ ->
-                    try {
-                        startActivity(
-                            Intent(
-                                android.provider.Settings
-                                    .ACTION_ACCESSIBILITY_SETTINGS
-                            )
-                        )
-                    } catch (e: Exception) {
-                        Toast.makeText(
-                            this, "Could not open settings", Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                }
-                .setNeutralButton("Device Admin") { _, _ ->
-                    try {
-                        startActivity(
-                            Intent(
-                                android.app.admin.DevicePolicyManager
-                                    .ACTION_ADD_DEVICE_ADMIN
-                            ).apply {
-                                putExtra(
-                                    android.app.admin.DevicePolicyManager
-                                        .EXTRA_DEVICE_ADMIN,
-                                    android.content.ComponentName(
-                                        this@SettingsActivity,
-                                        GideonDeviceAdmin::class.java
-                                    )
-                                )
-                                putExtra(
-                                    android.app.admin.DevicePolicyManager
-                                        .EXTRA_ADD_EXPLANATION,
-                                    "Required for Gideon to lock your device."
-                                )
-                            }
-                        )
-                    } catch (e: Exception) {
-                        Toast.makeText(
-                            this, "Could not open device admin", Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                }
-                .setNegativeButton("Later", null)
+                .setPositiveButton("OK", null)
                 .show()
         }
     }

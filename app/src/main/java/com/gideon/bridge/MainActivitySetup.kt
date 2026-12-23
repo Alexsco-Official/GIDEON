@@ -150,6 +150,16 @@ internal fun MainActivity.setupSpeechCallbacks() {
 // ─── BUTTONS ──────────────────────────────────────────────────────
 internal fun MainActivity.setupButtons() {
     binding.micButton.setOnClickListener {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            PermissionActivity.requestForFeature(
+                this,
+                "voice commands",
+                PermissionActivity.voicePermissions()
+            )
+            return@setOnClickListener
+        }
         // medium haptic to confirm mic activated
         hapticMedium()
 

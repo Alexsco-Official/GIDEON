@@ -75,11 +75,11 @@ The table describes what the source code indicates. It is not a claim that every
 | Workspaces | Writing, research, teaching, planning, science, coding, and file interfaces | The Android side primarily renders backend-supplied workspace data and actions |
 | Conversation history | Multiple chat rooms and locally stored messages | Stored in app-private JSON files |
 | Memory | Local conversation context file and backend memory operations | Local history and backend memory are separate stores |
-| Knowledge view | Knowledge graph visualisation screen | The screen calls a client method that is absent from the current source snapshot |
+| Knowledge view | Knowledge graph visualisation screen | Temporarily unavailable pending a verified, authenticated backend API |
 | Home launcher | Installable Android HOME activity with app list and launcher preferences | User must select Gideon as the default Home app |
 | Floating assistant | Foreground overlay service and bubble | Requires the special “Display over other apps” access |
 | Notification access | Notification listener service and notification parsing | Requires the user to grant Notification Access in Android settings |
-| Accessibility | Accessibility service declaration | The current service callbacks contain no substantive event-processing implementation |
+| Accessibility | Service source class only | The service is not registered in the current manifest; screen reading and global actions are unavailable |
 | Android assistant integration | VoiceInteractionService and VoiceInteractionSessionService classes | Default-assistant integration still needs device-level verification |
 
 ---
@@ -154,9 +154,7 @@ The diagram is a conceptual view of the code paths. Some paths depend on missing
 - `ConversationController`
 - `NotificationController`
 
-It also creates the streaming response pipeline when required, manages response callbacks, and runs a periodic battery check.
-
-The current implementation also attempts to construct an `AgentController`. No `AgentController` source file is present in the reviewed repository tree. This is one of the source gaps that must be resolved before a successful build can be expected.
+It also creates the streaming response pipeline when required, manages response callbacks, and runs a periodic battery check. User requests are checked by the local offline command handler and then sent through `/stream` when not handled locally. Android does not currently provide a task planner or task lifecycle UI.
 
 ### Backend communication
 
@@ -425,11 +423,13 @@ Developers should preserve this distinction when changing memory controls. Clear
 
 ### Knowledge graph
 
-`KnowledgeUniverseActivity` and `KnowledgeUniverseView` are intended to visualise concepts and relationships returned by the backend. The current activity calls `GideonClient.fetchKnowledgeGraph`, but that method is not present in the current `GideonClient.kt`. The feature is therefore not complete in the checked source snapshot.
+`KnowledgeUniverseActivity` and `KnowledgeUniverseView` retain the graph screen and visualisation components, but the screen is currently disabled with an unavailable message and an empty graph. It makes no graph request. Re-enabling data access depends on a verified, authenticated backend API and its documented response contract.
 
 ---
 
 ## Android integrations and permissions
+
+Optional Android permissions do not block basic app entry. Users can reach privacy review, onboarding, and Main without granting microphone, camera, contacts, SMS, calendar, location, media, or notification access. The app requests runtime access from the feature that needs it; denied features remain unavailable and can be retried. If Android stops showing a permission prompt after repeated denial, Gideon offers the app's Settings page. Overlay, write-settings, all-files, and battery-optimization access are not opened automatically during onboarding. Usage Access is not requested because no active usage-statistics consumer exists. Calls use the system dialer and do not require `CALL_PHONE`.
 
 The manifest declares a broad set of Android capabilities. Some are normal runtime permissions. Others require the user to visit a dedicated Android settings screen.
 
@@ -451,8 +451,8 @@ The manifest declares a broad set of Android capabilities. Some are normal runti
 | Alarm permissions | Alarm and timer-related integrations |
 | Write settings and battery optimisation | Selected device settings and background operation |
 | Bluetooth | Bluetooth-related device settings or access |
-| Package usage and package queries | Installed-app and app-usage related functionality |
-| Accessibility binding | Accessibility service integration |
+| Package usage and package queries | Installed-app queries; Usage Access has no active usage-statistics consumer |
+| Accessibility service | Source class exists but is not registered in the current manifest |
 | Notification listener binding | Notification access |
 | Voice interaction binding | Android assistant integration |
 | Device admin and lock device | Device lock integration |
@@ -465,7 +465,6 @@ The user may need to enable these manually:
 
 - Display over other apps.
 - Notification access.
-- Accessibility access.
 - All-files access.
 - Modify system settings.
 - Ignore battery optimisation.
@@ -630,10 +629,9 @@ The following guide groups the 98 Kotlin files tracked in `app/src/main/java/com
 | `CommandToolHandler.kt` | Structured backend tool dispatch to Android APIs |
 | `FuzzyCommandNormalizer.kt` | Normalisation of command wording |
 | `GideonOverlayService.kt` | Floating assistant bubble and foreground overlay |
-| `GideonAccessibilityService.kt` | Accessibility service shell; event callbacks are currently empty |
+| `GideonAccessibilityService.kt` | Unregistered accessibility service shell; event handling is disabled |
 | `GideonNotificationService.kt` | Notification listener service |
 | `NotificationController.kt` | Notification access checks, settings navigation, and notification parsing |
-| `BootReceiver.kt` | Boot and app-update receiver for background service restart requests |
 | `ScreenStateReceiver.kt` | Runtime screen-on and screen-off event handling |
 
 ### Conversation history, memory, and knowledge views
@@ -646,8 +644,8 @@ The following guide groups the 98 Kotlin files tracked in `app/src/main/java/com
 | `RoomAdapter.kt` | Room list adapter and room actions |
 | `ChatHistoryActivity.kt` | Conversation history and room detail screen |
 | `MemoryUniverseView.kt` | Animated visualisation of chat rooms |
-| `KnowledgeUniverseActivity.kt` | Knowledge graph screen and node detail panel |
-| `KnowledgeUniverseView.kt` | Interactive knowledge graph visualisation |
+| `KnowledgeUniverseActivity.kt` | Disabled knowledge graph screen and node detail panel; no backend request is made |
+| `KnowledgeUniverseView.kt` | Interactive knowledge graph visualisation, currently shown with no graph data |
 
 ### Workspaces and structured rendering
 
@@ -798,7 +796,7 @@ GIDEON can access sensitive parts of an Android device. These permissions should
 - **All-files access:** broad storage visibility. This is substantially more sensitive than access to selected media.
 - **Overlay:** drawing the floating assistant above other applications.
 - **Notification access:** reading notifications from other apps.
-- **Accessibility:** can expose on-screen content and allow global actions when implemented.
+- **Accessibility:** the service is not registered in the current manifest, so it does not currently read screen content or perform global actions.
 - **Device administrator:** can grant device-management capabilities when correctly implemented and enabled.
 - **Package visibility:** querying installed applications.
 
@@ -853,7 +851,6 @@ The source references resources such as:
 - `R.drawable.gideon_icon`
 - `R.string.app_name`
 - `R.style.AppTheme`
-- `R.xml.accessibility_config`
 - `R.xml/interaction_service`
 - `R.xml/device_admin`
 
@@ -873,32 +870,22 @@ The following names are referenced by the tracked code or manifest but do not ha
 
 | Missing class | Where it is referenced |
 |---|---|
-| `AgentController` | `GideonCore` attempts to build and execute an agent plan |
-| `StrictModeController` | `GideonCore` and `SettingsActivity` |
-| `PrivacyActivity` | Manifest and main application flow |
-| `OnboardingFeatureActivity` | Manifest |
-| `WakeWordJobService` | Manifest and boot restart flow |
-| `QuickCommandService` | Manifest and boot restart flow |
-| `GideonDeviceAdmin` | Manifest device-admin receiver |
-| `WakeWordRestartWorker` | `GideonApp` schedules a periodic WorkManager task |
 
 These are not documented as implemented features until their source is restored or their references are deliberately removed.
 
-### 4. Knowledge graph client method is missing
+The separately reviewed backend supports multi-step planning through `/run` for typed chat, but its `process_multi_step()` path does not cover `/stream`. GideonCore sends ordinary typed and voice requests through `/stream`; this Android project therefore does not currently expose that backend planning path or implement task progress, completion, failure, cancellation, or recovery handling. Do not treat multi-step planning as available through the Android chat flow.
 
-`KnowledgeUniverseActivity` calls:
+### Strict Mode and app-usage features are unavailable
 
-```kotlin
-GideonClient.fetchKnowledgeGraph { response -> ... }
-```
+Strict Mode levels, app monitoring and blocking, per-app session limits, and screen-time reports are not implemented. Usage Access is optional; the app currently has no active consumer of Android usage statistics. These features remain unavailable pending a separate design and implementation.
 
-The reviewed `GideonClient.kt` does not define `fetchKnowledgeGraph`. The knowledge graph screen therefore has an unresolved source dependency in this snapshot.
+### 4. Knowledge graph integration is disabled
 
-### 6. Accessibility implementation is incomplete
+The graph screen code remains in the project as an unconnected visual layout; no in-app route currently reaches it. It does not fetch or display graph data. Do not add a client request based only on a device identifier. Re-enabling this integration requires a verified, authenticated backend API, a documented response contract, and appropriate device-level data isolation.
 
-`GideonAccessibilityService` extends Android's `AccessibilityService`, but its current `onAccessibilityEvent` and `onInterrupt` methods are empty.
+### 6. Accessibility service is disabled
 
-The manifest declaration alone does not provide screen reading, screen understanding, or global device control. Those capabilities should not be advertised as operational until implemented and tested.
+`GideonAccessibilityService` remains as an unregistered source class. Its event callback is empty, and the current manifest does not register it. It does not provide screen reading or global device control. The prior callback searched for nodes labelled "Allow" and clicked them; that automatic action has been removed. Gideon does not approve system permission prompts.
 
 ### 7. Voice overlay reachability needs review
 

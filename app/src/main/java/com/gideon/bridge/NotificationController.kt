@@ -19,7 +19,19 @@ class NotificationController(private val context: Context) {
         val text: String,
         val packageName: String,
         val timestamp: Long
-    )
+    ) {
+        /** Announce the source and headline; avoid speaking message/body text by default. */
+        fun toSpeech(): String {
+            val source = appName.trim()
+            val headline = title.trim()
+            return when {
+                source.isNotEmpty() && headline.isNotEmpty() -> "$source: $headline"
+                headline.isNotEmpty() -> headline
+                source.isNotEmpty() -> "Notification from $source"
+                else -> ""
+            }
+        }
+    }
 
     // ─── IGNORED PACKAGES ─────────────────────────────────────────
     private val ignoredPackages = setOf(
